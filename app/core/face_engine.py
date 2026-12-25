@@ -12,9 +12,8 @@ class FaceRecognitionEngine:
         }
 
     def verify_face(self, turnstile_id: str, face_bytes: Optional[bytes] = None, token_hint: Optional[str] = None) -> Dict[str, Any]:
-        # Match against enrolled profile or default
-        matched_key = token_hint if token_hint in self.enrolled_bank else "RESIDENT-402"
-        profile = self.enrolled_bank.get(matched_key)
+        # Fail closed unless an explicitly enrolled profile token is matched.
+        profile = self.enrolled_bank.get(token_hint) if token_hint else None
 
         if profile:
             return {
@@ -32,7 +31,7 @@ class FaceRecognitionEngine:
             "user_id": None,
             "user_name": None,
             "user_type": "UNKNOWN",
-            "confidence": 0.40,
+            "confidence": 0.0,
             "gate_action": "DENY",
             "message": "Face not recognized. Please scan visitor QR pass."
         }

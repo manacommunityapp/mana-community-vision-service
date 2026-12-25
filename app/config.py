@@ -12,9 +12,14 @@ class Settings(BaseSettings):
 
     backend_base_url: str = "http://localhost:8080"
     anpr_webhook_path: str = "api/parking/anpr/webhook"
-    anpr_api_key: str = "mana_anpr_secret_key_2026"
+    anpr_api_key: str = ""
+    allowed_origins: str = "http://localhost:3000,http://localhost:5173"
 
     cooldown_seconds: int = 10
     min_confidence_threshold: float = 0.70
+
+    @property
+    def allowed_origins_list(self) -> list[str]:
+        return [o.strip() for o in self.allowed_origins.split(",") if o.strip()]
 
 settings = Settings()

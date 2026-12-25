@@ -54,3 +54,32 @@ def test_turnstile_face_verification_resident():
     assert data["user_name"] == "Rahul Sharma"
     assert data["user_type"] == "RESIDENT"
     assert data["gate_action"] == "UNLOCK"
+
+
+def test_fail_closed_without_match_or_in_production(monkeypatch):
+    from app.config import settings
+
+    resp_unknown = client.post(
+        "/api/v1/vision/turnstile/verify",
+        json={"face_image_base64": "dummy", "turnstile_id": "TST-BLOCK-A", "community_id": 1, "direction": "IN"},
+    )
+    assert resp_unknown.status_code == 200
+    assert resp_unknown.json()["verified"] is False
+    assert resp_unknown.json()["gate_action"] == "DENY"
+
+    resp_empty_plate = client.post(
+        "/api/v1/vision/anpr/recognize",
+        json={"gate_id": "GATE_MAIN_IN", "direction": "ENTRY", "community_id": 1},
+    )
+    assert resp_empty_plate.status_code == 200
+    assert resp_empty_plate.json()["is_valid_format"] is False
+    assert resp_empty_plate.json()["action_decision"] == "HOLD"
+
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "anpr_api_key", "prod-secret")
+    assert client.post("/api/v1/vision/turnstile/verify", json={"face_image_base64": "d", "turnstile_id": "T1", "community_id": 1, "direction": "IN"}).status_code == 401
+    assert client.post(
+        "/api/v1/vision/anpr/recognize?plate_text_override=KA01AB1234",
+        json={"gate_id": "G1", "direction": "ENTRY", "community_id": 1},
+        headers={"X-API-Key": "prod-secret"},
+    ).status_code == 403
