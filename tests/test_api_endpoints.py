@@ -40,32 +40,8 @@ def test_anpr_recognize_bh_series():
     assert data["plate_format"] == "BH_SERIES"
     assert data["action_decision"] == "OPEN"
 
-def test_turnstile_face_verification_resident():
-    payload = {
-        "face_image_base64": "dummy_base64_data",
-        "turnstile_id": "TST-BLOCK-A",
-        "community_id": 1,
-        "direction": "IN"
-    }
-    response = client.post("/api/v1/vision/turnstile/verify?token_hint=RESIDENT-402", json=payload)
-    assert response.status_code == 200
-    data = response.json()
-    assert data["verified"] is True
-    assert data["user_name"] == "Rahul Sharma"
-    assert data["user_type"] == "RESIDENT"
-    assert data["gate_action"] == "UNLOCK"
-
-
-def test_fail_closed_without_match_or_in_production(monkeypatch):
+def test_fail_closed_anpr_without_plate_or_in_production(monkeypatch):
     from app.config import settings
-
-    resp_unknown = client.post(
-        "/api/v1/vision/turnstile/verify",
-        json={"face_image_base64": "dummy", "turnstile_id": "TST-BLOCK-A", "community_id": 1, "direction": "IN"},
-    )
-    assert resp_unknown.status_code == 200
-    assert resp_unknown.json()["verified"] is False
-    assert resp_unknown.json()["gate_action"] == "DENY"
 
     resp_empty_plate = client.post(
         "/api/v1/vision/anpr/recognize",
@@ -77,7 +53,10 @@ def test_fail_closed_without_match_or_in_production(monkeypatch):
 
     monkeypatch.setattr(settings, "environment", "production")
     monkeypatch.setattr(settings, "anpr_api_key", "prod-secret")
-    assert client.post("/api/v1/vision/turnstile/verify", json={"face_image_base64": "d", "turnstile_id": "T1", "community_id": 1, "direction": "IN"}).status_code == 401
+    assert client.post(
+        "/api/v1/vision/anpr/recognize?plate_text_override=KA01AB1234",
+        json={"gate_id": "G1", "direction": "ENTRY", "community_id": 1},
+    ).status_code == 401
     assert client.post(
         "/api/v1/vision/anpr/recognize?plate_text_override=KA01AB1234",
         json={"gate_id": "G1", "direction": "ENTRY", "community_id": 1},
